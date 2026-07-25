@@ -114,6 +114,13 @@ export class TimerEngine {
     });
   }
 
+  skip(now: number): void {
+    if (this.state.phase === 'idle') {
+      throw new Error('Cannot skip: timer is idle');
+    }
+    this.advancePhase(now, 'skip');
+  }
+
   private phaseDurationMs(phase: Phase): number {
     switch (phase) {
       case 'work':

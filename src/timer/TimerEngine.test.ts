@@ -175,4 +175,84 @@ describe('TimerEngine', () => {
       expect(state.completedWorkSessionsInCycle).toBe(0);
     });
   });
+
+  describe('skip', () => {
+    it('throws when called while idle', () => {
+      const engine = new TimerEngine(settings);
+      expect(() => engine.skip(T0)).toThrow(/idle/);
+    });
+
+    it('skipping a work session advances to a short break without incrementing the cycle count', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.skip(T0 + 1000);
+      const state = engine.getState();
+      expect(state.phase).toBe('shortBreak');
+      expect(state.completedWorkSessionsInCycle).toBe(0);
+    });
+
+    it('emits an event with workSessionCompletedNaturally = false for a skipped work session', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      const handler = vi.fn();
+      engine.on(handler);
+      engine.skip(T0 + 1000);
+      expect(handler).toHaveBeenCalledWith({
+        previousPhase: 'work',
+        nextPhase: 'shortBreak',
+        reason: 'skip',
+        workSessionCompletedNaturally: false,
+        at: T0 + 1000,
+      });
+    });
+
+    it('skipping the Nth work session does NOT trigger a long break, since the cycle count is not incremented', () => {
+      const engine = new TimerEngine(settings);
+      let now = T0;
+      for (let i = 0; i < 3; i++) {
+        engine.start(now);
+        now += 25 * 60_000;
+        engine.tick(now);
+        now += 5 * 60_000;
+        engine.tick(now);
+      }
+      expect(engine.getState().completedWorkSessionsInCycle).toBe(3);
+
+      engine.start(now);
+      engine.skip(now + 1000);
+      const state = engine.getState();
+      expect(state.phase).toBe('shortBreak');
+      expect(state.completedWorkSessionsInCycle).toBe(3);
+    });
+
+    it('skipping a short break returns to idle without resetting the cycle count', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.skip(T0 + 1000);
+      const afterFirstSkip = engine.getState();
+      engine.skip((afterFirstSkip.targetEndTimestamp as number) - 1000);
+      const state = engine.getState();
+      expect(state.phase).toBe('idle');
+      expect(state.completedWorkSessionsInCycle).toBe(0);
+    });
+
+    it('skipping a long break returns to idle and resets the cycle count to 0', () => {
+      const engine = new TimerEngine(settings);
+      let now = T0;
+      for (let i = 0; i < 3; i++) {
+        engine.start(now);
+        now += 25 * 60_000;
+        engine.tick(now);
+        now += 5 * 60_000;
+        engine.tick(now);
+      }
+      engine.start(now);
+      now += 25 * 60_000;
+      engine.tick(now);
+      engine.skip(now + 1000);
+      const state = engine.getState();
+      expect(state.phase).toBe('idle');
+      expect(state.completedWorkSessionsInCycle).toBe(0);
+    });
+  });
 });
