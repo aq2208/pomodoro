@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { loadTasks, saveTask } from './trackingStore';
-import type { Task } from '../types';
+import { loadTasks, saveTask, loadSessionHistory, recordCompletedSession } from './trackingStore';
+import type { SessionRecord, Task } from '../types';
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
@@ -33,6 +33,48 @@ describe('trackingStore', () => {
       await saveTask({ id: 'task-1', name: 'Write report', archived: true });
       const tasks = await loadTasks();
       expect(tasks).toEqual([{ id: 'task-1', name: 'Write report', archived: true }]);
+    });
+  });
+
+  describe('session history', () => {
+    it('returns an empty array when no sessions have been recorded', async () => {
+      const history = await loadSessionHistory();
+      expect(history).toEqual([]);
+    });
+
+    it('records a completed session and loads it back', async () => {
+      const record: SessionRecord = {
+        id: 'session-1',
+        taskId: 'task-1',
+        phase: 'work',
+        completedAt: '2026-07-25T10:00:00.000Z',
+        durationMinutes: 25,
+      };
+      await recordCompletedSession(record);
+      const history = await loadSessionHistory();
+      expect(history).toEqual([record]);
+    });
+
+    it('records multiple sessions', async () => {
+      const first: SessionRecord = {
+        id: 'session-1',
+        taskId: null,
+        phase: 'work',
+        completedAt: '2026-07-25T10:00:00.000Z',
+        durationMinutes: 25,
+      };
+      const second: SessionRecord = {
+        id: 'session-2',
+        taskId: null,
+        phase: 'work',
+        completedAt: '2026-07-25T11:00:00.000Z',
+        durationMinutes: 25,
+      };
+      await recordCompletedSession(first);
+      await recordCompletedSession(second);
+      const history = await loadSessionHistory();
+      expect(history).toHaveLength(2);
+      expect(history).toEqual(expect.arrayContaining([first, second]));
     });
   });
 });
