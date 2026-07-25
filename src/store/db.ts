@@ -57,3 +57,7 @@ export function withStore<T = unknown>(
       }),
   );
 }
+
+export async function clearStore(storeName: string): Promise<void> {
+  await withStore(storeName, 'readwrite', (store) => store.clear());
+}
