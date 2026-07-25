@@ -64,4 +64,72 @@ describe('TimerEngine', () => {
       expect(engine.getState().completedWorkSessionsInCycle).toBe(0);
     });
   });
+
+  describe('tick', () => {
+    it('is a no-op before the target end timestamp is reached', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.tick(T0 + 25 * 60_000 - 1);
+      expect(engine.getState().phase).toBe('work');
+    });
+
+    it('is a no-op while idle', () => {
+      const engine = new TimerEngine(settings);
+      engine.tick(T0);
+      expect(engine.getState().phase).toBe('idle');
+    });
+
+    it('completes work naturally and auto-starts a short break', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      const completeAt = T0 + 25 * 60_000;
+      engine.tick(completeAt);
+      const state = engine.getState();
+      expect(state.phase).toBe('shortBreak');
+      expect(state.completedWorkSessionsInCycle).toBe(1);
+      expect(state.targetEndTimestamp).toBe(completeAt + 5 * 60_000);
+    });
+
+    it('emits a phase-transition event flagging the natural work completion', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      const handler = vi.fn();
+      engine.on(handler);
+      const completeAt = T0 + 25 * 60_000;
+      engine.tick(completeAt);
+      expect(handler).toHaveBeenCalledWith({
+        previousPhase: 'work',
+        nextPhase: 'shortBreak',
+        reason: 'complete',
+        workSessionCompletedNaturally: true,
+        at: completeAt,
+      });
+    });
+
+    it('returns to idle when a short break completes naturally, without resetting the cycle count', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      let now = T0 + 25 * 60_000;
+      engine.tick(now);
+      now += 5 * 60_000;
+      engine.tick(now);
+      const state = engine.getState();
+      expect(state.phase).toBe('idle');
+      expect(state.targetEndTimestamp).toBeNull();
+      expect(state.completedWorkSessionsInCycle).toBe(1);
+    });
+  });
+
+  describe('event subscription', () => {
+    it('on() returns an unsubscribe function that stops further notifications', () => {
+      const engine = new TimerEngine(settings);
+      const handler = vi.fn();
+      const unsubscribe = engine.on(handler);
+      engine.start(T0);
+      expect(handler).toHaveBeenCalledTimes(1);
+      unsubscribe();
+      engine.tick(T0 + 25 * 60_000);
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+  });
 });

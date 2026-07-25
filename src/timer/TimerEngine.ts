@@ -62,6 +62,54 @@ export class TimerEngine {
     });
   }
 
+  tick(now: number): void {
+    if (this.state.phase === 'idle') return;
+    if (this.state.pausedRemainingMs !== null) return;
+    const targetEndTimestamp = this.state.targetEndTimestamp;
+    if (targetEndTimestamp === null || now < targetEndTimestamp) return;
+    this.advancePhase(now, 'complete');
+  }
+
+  private advancePhase(now: number, reason: 'complete' | 'skip'): void {
+    const previousPhase = this.state.phase;
+    let nextCount = this.state.completedWorkSessionsInCycle;
+    let nextPhase: Phase;
+
+    if (previousPhase === 'work') {
+      if (reason === 'complete') {
+        nextCount = this.state.completedWorkSessionsInCycle + 1;
+      }
+      nextPhase = 'shortBreak';
+    } else {
+      nextPhase = 'idle';
+    }
+
+    const workSessionCompletedNaturally = previousPhase === 'work' && reason === 'complete';
+
+    this.state =
+      nextPhase === 'idle'
+        ? {
+            phase: 'idle',
+            targetEndTimestamp: null,
+            completedWorkSessionsInCycle: nextCount,
+            pausedRemainingMs: null,
+          }
+        : {
+            phase: nextPhase,
+            targetEndTimestamp: now + this.phaseDurationMs(nextPhase),
+            completedWorkSessionsInCycle: nextCount,
+            pausedRemainingMs: null,
+          };
+
+    this.emit({
+      previousPhase,
+      nextPhase,
+      reason,
+      workSessionCompletedNaturally,
+      at: now,
+    });
+  }
+
   private phaseDurationMs(phase: Phase): number {
     switch (phase) {
       case 'work':
