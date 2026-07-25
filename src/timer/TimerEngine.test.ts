@@ -132,4 +132,47 @@ describe('TimerEngine', () => {
       expect(handler).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('long break cadence', () => {
+    it('replaces the short break with a long break on the Nth completed work session', () => {
+      const engine = new TimerEngine(settings);
+      let now = T0;
+      for (let i = 0; i < 3; i++) {
+        engine.start(now);
+        now += 25 * 60_000;
+        engine.tick(now);
+        now += 5 * 60_000;
+        engine.tick(now);
+      }
+      expect(engine.getState().completedWorkSessionsInCycle).toBe(3);
+
+      engine.start(now);
+      now += 25 * 60_000;
+      engine.tick(now);
+      const state = engine.getState();
+      expect(state.phase).toBe('longBreak');
+      expect(state.completedWorkSessionsInCycle).toBe(4);
+      expect(state.targetEndTimestamp).toBe(now + 15 * 60_000);
+    });
+
+    it('resets the cycle count to 0 once the long break completes naturally', () => {
+      const engine = new TimerEngine(settings);
+      let now = T0;
+      for (let i = 0; i < 3; i++) {
+        engine.start(now);
+        now += 25 * 60_000;
+        engine.tick(now);
+        now += 5 * 60_000;
+        engine.tick(now);
+      }
+      engine.start(now);
+      now += 25 * 60_000;
+      engine.tick(now);
+      now += 15 * 60_000;
+      engine.tick(now);
+      const state = engine.getState();
+      expect(state.phase).toBe('idle');
+      expect(state.completedWorkSessionsInCycle).toBe(0);
+    });
+  });
 });

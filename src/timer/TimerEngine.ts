@@ -79,9 +79,13 @@ export class TimerEngine {
       if (reason === 'complete') {
         nextCount = this.state.completedWorkSessionsInCycle + 1;
       }
-      nextPhase = 'shortBreak';
+      const isCadenceComplete = nextCount > 0 && nextCount % this.settings.longBreakCadence === 0;
+      nextPhase = isCadenceComplete ? 'longBreak' : 'shortBreak';
     } else {
       nextPhase = 'idle';
+      if (previousPhase === 'longBreak') {
+        nextCount = 0;
+      }
     }
 
     const workSessionCompletedNaturally = previousPhase === 'work' && reason === 'complete';
