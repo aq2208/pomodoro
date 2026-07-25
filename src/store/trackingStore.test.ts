@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { loadTasks, saveTask, loadSessionHistory, recordCompletedSession } from './trackingStore';
+import {
+  loadTasks,
+  saveTask,
+  loadSessionHistory,
+  recordCompletedSession,
+  loadDailyGoalSessions,
+  saveDailyGoalSessions,
+  DEFAULT_DAILY_GOAL_SESSIONS,
+} from './trackingStore';
 import type { SessionRecord, Task } from '../types';
 
 beforeEach(() => {
@@ -75,6 +83,19 @@ describe('trackingStore', () => {
       const history = await loadSessionHistory();
       expect(history).toHaveLength(2);
       expect(history).toEqual(expect.arrayContaining([first, second]));
+    });
+  });
+
+  describe('daily goal', () => {
+    it('returns the default daily goal when none has been saved', async () => {
+      const goal = await loadDailyGoalSessions();
+      expect(goal).toBe(DEFAULT_DAILY_GOAL_SESSIONS);
+    });
+
+    it('saves and loads a custom daily goal', async () => {
+      await saveDailyGoalSessions(12);
+      const goal = await loadDailyGoalSessions();
+      expect(goal).toBe(12);
     });
   });
 });
