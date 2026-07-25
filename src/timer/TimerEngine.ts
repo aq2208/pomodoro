@@ -164,6 +164,18 @@ export class TimerEngine {
     this.state = { ...this.state, targetEndTimestamp: now + newRemaining };
   }
 
+  reset(now: number): void {
+    if (this.state.phase === 'idle') {
+      throw new Error('Cannot reset: timer is idle');
+    }
+    const fullDuration = this.phaseDurationMs(this.state.phase);
+    if (this.state.pausedRemainingMs !== null) {
+      this.state = { ...this.state, pausedRemainingMs: fullDuration };
+    } else {
+      this.state = { ...this.state, targetEndTimestamp: now + fullDuration };
+    }
+  }
+
   private phaseDurationMs(phase: Phase): number {
     switch (phase) {
       case 'work':

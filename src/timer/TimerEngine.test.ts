@@ -344,4 +344,41 @@ describe('TimerEngine', () => {
       expect(engine.getState().pausedRemainingMs).toBe(25 * 60_000);
     });
   });
+
+  describe('reset', () => {
+    it('throws when resetting while idle', () => {
+      const engine = new TimerEngine(settings);
+      expect(() => engine.reset(T0)).toThrow(/idle/);
+    });
+
+    it('restarts the current running phase from its full configured duration', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.tick(T0 + 25 * 60_000);
+      engine.reset(T0 + 25 * 60_000 + 60_000);
+      const state = engine.getState();
+      expect(state.phase).toBe('shortBreak');
+      expect(state.targetEndTimestamp).toBe(T0 + 25 * 60_000 + 60_000 + 5 * 60_000);
+    });
+
+    it('does not change phase, count, or fire an event', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      const handler = vi.fn();
+      engine.on(handler);
+      engine.reset(T0 + 1000);
+      expect(handler).not.toHaveBeenCalled();
+      expect(engine.getState().completedWorkSessionsInCycle).toBe(0);
+    });
+
+    it('resets the frozen remaining time to full duration while paused, keeping it paused', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.pause(T0 + 60_000);
+      engine.reset(T0 + 70_000);
+      const state = engine.getState();
+      expect(state.pausedRemainingMs).toBe(25 * 60_000);
+      expect(state.targetEndTimestamp).toBeNull();
+    });
+  });
 });
