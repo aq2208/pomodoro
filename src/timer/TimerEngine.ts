@@ -121,6 +121,34 @@ export class TimerEngine {
     this.advancePhase(now, 'skip');
   }
 
+  pause(now: number): void {
+    if (this.state.phase === 'idle') {
+      throw new Error('Cannot pause: timer is idle');
+    }
+    if (this.state.pausedRemainingMs !== null) {
+      throw new Error('Cannot pause: timer is already paused');
+    }
+    const targetEndTimestamp = this.state.targetEndTimestamp as number;
+    const remaining = Math.max(0, targetEndTimestamp - now);
+    this.state = {
+      ...this.state,
+      targetEndTimestamp: null,
+      pausedRemainingMs: remaining,
+    };
+  }
+
+  resume(now: number): void {
+    if (this.state.pausedRemainingMs === null) {
+      throw new Error('Cannot resume: timer is not paused');
+    }
+    const remaining = this.state.pausedRemainingMs;
+    this.state = {
+      ...this.state,
+      targetEndTimestamp: now + remaining,
+      pausedRemainingMs: null,
+    };
+  }
+
   private phaseDurationMs(phase: Phase): number {
     switch (phase) {
       case 'work':

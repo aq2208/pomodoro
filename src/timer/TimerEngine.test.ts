@@ -255,4 +255,57 @@ describe('TimerEngine', () => {
       expect(state.completedWorkSessionsInCycle).toBe(0);
     });
   });
+
+  describe('pause / resume', () => {
+    it('throws when pausing while idle', () => {
+      const engine = new TimerEngine(settings);
+      expect(() => engine.pause(T0)).toThrow(/idle/);
+    });
+
+    it('freezes the remaining time on pause and does not advance on tick while paused', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.pause(T0 + 60_000);
+      const paused = engine.getState();
+      expect(paused.targetEndTimestamp).toBeNull();
+      expect(paused.pausedRemainingMs).toBe(24 * 60_000);
+
+      engine.tick(T0 + 60 * 60_000);
+      expect(engine.getState().phase).toBe('work');
+    });
+
+    it('throws when pausing an already-paused timer', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.pause(T0 + 1000);
+      expect(() => engine.pause(T0 + 2000)).toThrow(/already paused/);
+    });
+
+    it('throws when resuming a timer that is not paused', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      expect(() => engine.resume(T0 + 1000)).toThrow(/not paused/);
+    });
+
+    it('resumes by recomputing the target end timestamp from the frozen remaining time', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.pause(T0 + 60_000);
+      engine.resume(T0 + 10 * 60_000);
+      const state = engine.getState();
+      expect(state.pausedRemainingMs).toBeNull();
+      expect(state.targetEndTimestamp).toBe(T0 + 10 * 60_000 + 24 * 60_000);
+    });
+
+    it('skip() also works from a paused phase and transitions to a running next phase', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.pause(T0 + 60_000);
+      engine.skip(T0 + 70_000);
+      const state = engine.getState();
+      expect(state.phase).toBe('shortBreak');
+      expect(state.pausedRemainingMs).toBeNull();
+      expect(state.targetEndTimestamp).toBe(T0 + 70_000 + 5 * 60_000);
+    });
+  });
 });
