@@ -216,3 +216,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node / Vite / pnpm
+node_modules/
+dist/
+dist-ssr/
+dev-dist/
+*.local
+.DS_Store
+*.tsbuildinfo
