@@ -9,6 +9,26 @@ export interface TimerSettings {
   autoStartWork: boolean;
 }
 
+export type Theme = 'light' | 'dark';
+
+export type AmbientSound =
+  | 'rain'
+  | 'coffeeShop'
+  | 'forest'
+  | 'whiteNoise'
+  | 'brownNoise'
+  | 'ocean'
+  | 'fireplace';
+
+export interface AppSettings {
+  timer: TimerSettings;
+  theme: Theme;
+  ambientSound: AmbientSound | null;
+  ambientVolume: number;
+  wakeLockEnabled: boolean;
+  trackingEnabled: boolean;
+}
+
 export interface Task {
   id: string;
   name: string;

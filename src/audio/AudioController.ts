@@ -1,5 +1,4 @@
-export type AmbientSound =
-  'rain' | 'coffeeShop' | 'forest' | 'whiteNoise' | 'brownNoise' | 'ocean' | 'fireplace';
+import type { AmbientSound } from '../types';
 
 export class AudioController {
   setSound(_sound: AmbientSound | null): void {
