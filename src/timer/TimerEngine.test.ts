@@ -308,4 +308,40 @@ describe('TimerEngine', () => {
       expect(state.targetEndTimestamp).toBe(T0 + 70_000 + 5 * 60_000);
     });
   });
+
+  describe('adjust', () => {
+    it('throws when adjusting while idle', () => {
+      const engine = new TimerEngine(settings);
+      expect(() => engine.adjust(60_000, T0)).toThrow(/idle/);
+    });
+
+    it('nudges the running target end timestamp by the given delta', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.adjust(60_000, T0 + 1000);
+      expect(engine.getState().targetEndTimestamp).toBe(T0 + 25 * 60_000 + 60_000);
+
+      engine.adjust(-2 * 60_000, T0 + 2000);
+      expect(engine.getState().targetEndTimestamp).toBe(T0 + 25 * 60_000 + 60_000 - 2 * 60_000);
+    });
+
+    it('clamps remaining time to 0 rather than going negative, letting the next tick complete it', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.adjust(-999 * 60_000, T0 + 1000);
+      const state = engine.getState();
+      expect(state.targetEndTimestamp).toBe(T0 + 1000);
+
+      engine.tick(T0 + 1000);
+      expect(engine.getState().phase).toBe('shortBreak');
+    });
+
+    it('adjusts the frozen remaining time while paused', () => {
+      const engine = new TimerEngine(settings);
+      engine.start(T0);
+      engine.pause(T0 + 60_000);
+      engine.adjust(60_000, T0 + 70_000);
+      expect(engine.getState().pausedRemainingMs).toBe(25 * 60_000);
+    });
+  });
 });

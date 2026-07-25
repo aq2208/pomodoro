@@ -149,6 +149,21 @@ export class TimerEngine {
     };
   }
 
+  adjust(deltaMs: number, now: number): void {
+    if (this.state.phase === 'idle') {
+      throw new Error('Cannot adjust: timer is idle');
+    }
+    if (this.state.pausedRemainingMs !== null) {
+      const newRemaining = Math.max(0, this.state.pausedRemainingMs + deltaMs);
+      this.state = { ...this.state, pausedRemainingMs: newRemaining };
+      return;
+    }
+    const targetEndTimestamp = this.state.targetEndTimestamp as number;
+    const currentRemaining = targetEndTimestamp - now;
+    const newRemaining = Math.max(0, currentRemaining + deltaMs);
+    this.state = { ...this.state, targetEndTimestamp: now + newRemaining };
+  }
+
   private phaseDurationMs(phase: Phase): number {
     switch (phase) {
       case 'work':
