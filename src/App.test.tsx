@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { IDBFactory } from 'fake-indexeddb';
 import App from './App';
+
+beforeEach(() => {
+  globalThis.indexedDB = new IDBFactory();
+});
 
 describe('App routing', () => {
   it('renders the Timer view at /', () => {
@@ -29,5 +34,14 @@ describe('App routing', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('renders no alert banner by default', () => {
+    render(
+      <MemoryRouter initialEntries={['/stats']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
