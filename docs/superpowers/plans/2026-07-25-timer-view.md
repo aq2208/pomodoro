@@ -1667,6 +1667,10 @@ Run: `pnpm dev`, open the app, click Start on the Timer view, confirm the countd
 - Task 8 is the architecturally critical wiring point: `TimerProvider` sits above `<Routes>` in `App.tsx`, so a running timer's `setInterval` and `TimerEngine` instance are never torn down by route navigation — and because Task 8 lands before Task 9 changes `TimerView` to depend on that context, `pnpm test` never goes red between these two commits.
 - Task 10 is the final gate: `pnpm exec tsc -b`, `pnpm lint`, `pnpm test` must all exit 0, and the manual smoke check specifically confirms the cross-route survival property that's impractical to assert in a unit test.
 
+## Toolchain gotcha discovered during Task 6
+
+`await act(async () => { await vi.waitFor(...) })` deadlocks 100% of the time in this repo's exact dependency versions (React 19.2.8, `@testing-library/react` 16.3.2, Vitest 4.1.10) — confirmed by isolated repro (reproduced with a minimal hook and a plain `setTimeout`-driven state update, no IndexedDB/fake-timer involvement, ruling out the fake-timer/`setImmediate` fragility this plan was already watching for). The fix is to await `vi.waitFor(...)` bare, without an outer `act()` wrapper, when the condition being awaited is an async state update settling (e.g. "settings finished loading"); keep using `act()` around synchronous state-mutating calls and `vi.advanceTimersByTime(...)` as usual. Any future plan's test helpers that await an async hook's initial-load state should use the bare form directly rather than rediscovering this deadlock.
+
 ## Notes for the next plan
 
 The next plan is the **Settings view**. What it needs from this plan:
