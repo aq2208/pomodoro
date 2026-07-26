@@ -78,4 +78,58 @@ describe('AlertController', () => {
       expect(handler).toHaveBeenCalledWith(null);
     });
   });
+
+  describe('title flash', () => {
+    beforeEach(() => {
+      document.title = 'Pomodoro';
+    });
+
+    it('immediately sets the tab title to the alert message', () => {
+      const controller = new AlertController();
+      controller.onPhaseTransition('shortBreak');
+      expect(document.title).toBe('Break time!');
+    });
+
+    it('alternates between the message and the original title on each flash interval', () => {
+      const controller = new AlertController();
+      controller.onPhaseTransition('shortBreak');
+      vi.advanceTimersByTime(1000);
+      expect(document.title).toBe('Pomodoro');
+      vi.advanceTimersByTime(1000);
+      expect(document.title).toBe('Break time!');
+    });
+
+    it('stops flashing and restores the original title when the tab becomes visible again', () => {
+      const controller = new AlertController();
+      controller.onPhaseTransition('shortBreak');
+      vi.advanceTimersByTime(1000);
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(document.title).toBe('Pomodoro');
+      vi.advanceTimersByTime(2000);
+      expect(document.title).toBe('Pomodoro');
+    });
+
+    it('keeps flashing through a visibilitychange event while the tab is still hidden', () => {
+      const controller = new AlertController();
+      controller.onPhaseTransition('shortBreak');
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.advanceTimersByTime(1000);
+      expect(document.title).toBe('Pomodoro');
+      vi.advanceTimersByTime(1000);
+      expect(document.title).toBe('Break time!');
+    });
+
+    it('clears the previous flash interval and listener when a new transition happens before the user returns', () => {
+      const controller = new AlertController();
+      controller.onPhaseTransition('shortBreak');
+      controller.onPhaseTransition('idle');
+      expect(document.title).toBe('Back to work!');
+      vi.advanceTimersByTime(1000);
+      expect(document.title).toBe('Pomodoro');
+      vi.advanceTimersByTime(1000);
+      expect(document.title).toBe('Back to work!');
+    });
+  });
 });
