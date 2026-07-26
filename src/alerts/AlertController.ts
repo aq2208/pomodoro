@@ -29,6 +29,7 @@ export class AlertController {
 
   onPhaseTransition(nextPhase: Phase): void {
     const message = messageForPhase(nextPhase);
+    this.playChime();
     this.startTitleFlash(message);
     this.showBanner(message);
   }
@@ -38,6 +39,25 @@ export class AlertController {
     return () => {
       this.bannerListeners.delete(handler);
     };
+  }
+
+  private playChime(): void {
+    try {
+      const AudioContextClass = globalThis.AudioContext;
+      if (!AudioContextClass) return;
+      const ctx = new AudioContextClass();
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = 880;
+      gain.gain.value = 0.15;
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + 0.3);
+    } catch {
+      return;
+    }
   }
 
   private startTitleFlash(message: string): void {

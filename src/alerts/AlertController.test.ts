@@ -132,4 +132,77 @@ describe('AlertController', () => {
       expect(document.title).toBe('Back to work!');
     });
   });
+
+  describe('chime', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('creates an oscillator and gain node, connects them, and starts/stops the oscillator', () => {
+      const instances: {
+        createOscillator: ReturnType<typeof vi.fn>;
+        createGain: ReturnType<typeof vi.fn>;
+        destination: object;
+        currentTime: number;
+      }[] = [];
+
+      class FakeOscillator {
+        type = '';
+        frequency = { value: 0 };
+        connect = vi.fn();
+        start = vi.fn();
+        stop = vi.fn();
+      }
+
+      class FakeGain {
+        gain = { value: 0 };
+        connect = vi.fn();
+      }
+
+      class FakeAudioContext {
+        currentTime = 0;
+        destination = {};
+        createOscillator = vi.fn(() => new FakeOscillator());
+        createGain = vi.fn(() => new FakeGain());
+
+        constructor() {
+          instances.push(this);
+        }
+      }
+
+      vi.stubGlobal('AudioContext', FakeAudioContext);
+
+      const controller = new AlertController();
+      controller.onPhaseTransition('shortBreak');
+
+      expect(instances).toHaveLength(1);
+      const ctx = instances[0];
+      expect(ctx.createOscillator).toHaveBeenCalledTimes(1);
+      expect(ctx.createGain).toHaveBeenCalledTimes(1);
+
+      const oscillator = ctx.createOscillator.mock.results[0].value;
+      const gain = ctx.createGain.mock.results[0].value;
+      expect(oscillator.connect).toHaveBeenCalledWith(gain);
+      expect(gain.connect).toHaveBeenCalledWith(ctx.destination);
+      expect(oscillator.start).toHaveBeenCalledTimes(1);
+      expect(oscillator.stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('silently ignores a missing AudioContext rather than throwing', () => {
+      vi.stubGlobal('AudioContext', undefined);
+      const controller = new AlertController();
+      expect(() => controller.onPhaseTransition('shortBreak')).not.toThrow();
+    });
+
+    it('silently ignores an AudioContext constructor that throws', () => {
+      class ThrowingAudioContext {
+        constructor() {
+          throw new Error('autoplay blocked');
+        }
+      }
+      vi.stubGlobal('AudioContext', ThrowingAudioContext);
+      const controller = new AlertController();
+      expect(() => controller.onPhaseTransition('shortBreak')).not.toThrow();
+    });
+  });
 });
